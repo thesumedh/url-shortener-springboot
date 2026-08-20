@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    pom.xml - Project Object Model
+    This file is Maven's configuration file. It tells Maven:
+    - What dependencies (libraries) our project needs
+    - How to build and package the project
+    - What version of Java and Spring Boot to use
+
+    Think of Maven like npm for Java — it downloads libraries automatically.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+    <modelVersion>4.0.0</modelVersion>
+
+    <!--
+        spring-boot-starter-parent gives us sensible defaults:
+        - Java version compatibility
+        - Plugin versions
+        - Dependency management (so we don't specify versions for every library)
+    -->
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.2.0</version>
+        <relativePath/>
+    </parent>
+
+    <!-- Project identity — like package.json's name/version -->
+    <groupId>com.sumedh</groupId>
+    <artifactId>url-shortener</artifactId>
+    <version>1.0.0</version>
+    <name>url-shortener</name>
+    <description>URL Shortener Service built with Spring Boot — for ReliaQuest interview</description>
+
+    <properties>
+        <!-- We are using Java 17 (LTS version, widely used in production) -->
+        <java.version>17</java.version>
+    </properties>
+
+    <dependencies>
+
+        <!--
+            spring-boot-starter-web:
+            Brings in everything needed to build REST APIs:
+            - Embedded Tomcat server (no need to install Tomcat separately)
+            - Spring MVC for handling HTTP requests
+            - Jackson for JSON serialization/deserialization
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+
+        <!--
+            spring-boot-starter-data-jpa:
+            JPA = Java Persistence API. This is how we talk to databases in Java.
+            - Hibernate is the ORM (Object-Relational Mapper) under the hood
+            - ORM means we write Java classes, and it auto-creates SQL for us
+            - No need to write raw SQL for basic CRUD operations
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+
+        <!--
+            H2 Database:
+            An in-memory database that lives inside our app.
+            - Perfect for development and demos — no installation needed
+            - Data is wiped when app stops (that's fine for interviews)
+            - In production you'd swap this for PostgreSQL or MySQL
+            scope=runtime means it's only needed at runtime, not compile time
+        -->
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!--
+            Lombok:
+            A code-generation library. Instead of writing boilerplate:
+            - @Data generates: getters, setters, equals, hashCode, toString
+            - @NoArgsConstructor generates: empty constructor
+            - @Builder generates: builder pattern
+            Saves tons of repetitive code!
+        -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <!--
+            spring-boot-starter-validation:
+            For input validation using annotations like @NotBlank, @Size
+            Prevents bad data from entering our system
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+
+        <!--
+            spring-boot-starter-test:
+            Testing framework — includes JUnit 5, Mockito, AssertJ
+            scope=test means this is only in the test classpath
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!--
+                spring-boot-maven-plugin:
+                Packages our app as a "fat JAR" — a single JAR that contains
+                our code + all dependencies + embedded Tomcat.
+                Run with: java -jar url-shortener-1.0.0.jar
+            -->
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <!-- Exclude Lombok from the final JAR since it's compile-time only -->
+                    <excludes>
+                        <exclude>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                        </exclude>
+                    </excludes>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>
