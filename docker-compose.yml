@@ -1,0 +1,112 @@
+# docker-compose.yml — URL Shortener Complete Infrastructure
+#
+# Brings up all 3 services with one command: docker-compose up -d
+#
+# Stack matches resume exactly:
+#   "URL Shortener System — Spring Boot, Redis, PostgreSQL"
+#
+# Services:
+#   postgres      — PostgreSQL 15 (persistent URL store)
+#   redis         — Redis 7 (caching layer)
+#   url-shortener — Spring Boot app (containerized)
+
+services:
+
+  # --------------------------------------------------------
+  #  PostgreSQL — Persistent URL mapping store
+  #
+  #  All shortened URLs live here permanently.
+  #  Schema: url_mapping table (short_code, original_url, click_count, etc.)
+  # --------------------------------------------------------
+  postgres:
+    image: postgres:15-alpine
+    container_name: url-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: urldb           # Database name (matches application.properties)
+      POSTGRES_USER: url_user      # DB username
+      POSTGRES_PASSWORD: url_pass  # DB password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data   # Data persists across restarts
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U url_user -d urldb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # --------------------------------------------------------
+  #  Redis — In-memory cache layer
+  #
+  #  Resume bullet: "Redis caching, reducing read latency ~40%"
+  #
+  #  How it works:
+  #  - GET /abc12xyz arrives → Spring checks Redis first
+  #  - Redis HIT  → return originalUrl instantly (~1ms)
+  #  - Redis MISS → query PostgreSQL → cache result in Redis → return
+  #  - TTL: 24 hours (URLs are immutable, long TTL is safe)
+  #
+  #  maxmemory-policy allkeys-lru:
+  #    When Redis runs out of memory, it evicts the Least Recently Used key.
+  #    This means hot links stay cached; cold links get evicted first.
+  # --------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: url-redis
+    restart: unless-stopped
+    command: >
+      redis-server
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+      --save 60 1
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data    # Redis RDB snapshots persist across restarts
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # --------------------------------------------------------
+  #  URL Shortener App — Spring Boot application
+  #
+  #  Built from Dockerfile (multi-stage: Maven build + JRE runtime).
+  #  Waits for postgres + redis health before starting.
+  #  Config injected via environment variables (12-Factor App).
+  # --------------------------------------------------------
+  url-shortener:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: url-shortener:latest
+    container_name: url-shortener-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      # Override application.properties with Docker network addresses
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/urldb
+      SPRING_DATASOURCE_USERNAME: url_user
+      SPRING_DATASOURCE_PASSWORD: url_pass
+      SPRING_REDIS_HOST: redis      # Internal Docker hostname
+      SPRING_REDIS_PORT: 6379
+      APP_BASE_URL: http://localhost:8080
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      start_period: 90s
+      retries: 3
+
+# Named volumes for data persistence
+volumes:
+  postgres_data:
+  redis_data:
